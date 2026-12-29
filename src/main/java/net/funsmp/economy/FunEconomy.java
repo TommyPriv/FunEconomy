@@ -144,6 +144,12 @@ public final class FunEconomy extends JavaPlugin implements CommandExecutor, Tab
         Player online=Bukkit.getPlayerExact(name); if(online!=null)return online;
         UUID cached=nameCache.get(name.toLowerCase(Locale.ROOT)); if(cached!=null)return Bukkit.getOfflinePlayer(cached);
         OfflinePlayer p=Bukkit.getOfflinePlayerIfCached(name); if(p!=null)return p;
+        try(PreparedStatement ps=connection.prepareStatement("SELECT uuid,name FROM accounts WHERE name=? COLLATE NOCASE")) {
+            ps.setString(1,name);
+            try(ResultSet rs=ps.executeQuery()) {
+                if(rs.next()) { UUID id=UUID.fromString(rs.getString(1)); nameCache.put(name.toLowerCase(Locale.ROOT),id); return Bukkit.getOfflinePlayer(id); }
+            }
+        } catch(SQLException ignored) {}
         return null;
     }
     @Override public boolean onCommand(CommandSender sender,Command command,String label,String[] args) {
