@@ -40,4 +40,4 @@ messages:
   baltop-title: "<aqua>Reichste Spieler – Seite {page}</aqua>"
   baltop-entry: "<white>{position}. {player} – <green>{amount}</green></white>"
   baltop-empty: "<yellow>Keine Konten vorhanden.</yellow>"
-  eco-help: "<white>/eco <give|take|set|reset|reload></white>"
+  eco-help: "<white>/eco <give|take|set|reset|reload></white>"\n  pay-usage: "<white>/pay <player> <amount></white>"\n  database-error: "<red>Ein Datenbankfehler ist aufgetreten.</red>"
