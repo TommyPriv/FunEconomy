@@ -95,7 +95,7 @@ public final class FunEconomy extends JavaPlugin implements CommandExecutor, Tab
             ps.setString(3,startingBalance().toPlainString());
             ps.setLong(4,now); ps.setLong(5,now); ps.executeUpdate();
         }
-        try (PreparedStatement ps = connection.prepareStatement("UPDATE accounts SET name=? WHERE uuid=?")) { ps.setString(1,name); ps.setString(2,p.getUniqueId().toString()); ps.executeUpdate(); }
+        try (PreparedStatement ps = connection.prepareStatement("UPDATE accounts SET name=? WHERE uuid=? AND name<>? COLLATE NOCASE")) { ps.setString(1,name); ps.setString(2,p.getUniqueId().toString()); ps.setString(3,name); ps.executeUpdate(); }
         nameCache.put(name.toLowerCase(Locale.ROOT),p.getUniqueId());
     }
     private synchronized BigDecimal balance(OfflinePlayer p) throws SQLException {
@@ -303,8 +303,8 @@ public final class FunEconomy extends JavaPlugin implements CommandExecutor, Tab
         }
         private String topPlaceholder(String key)throws SQLException{
             if(!key.matches("baltop_([1-9]|10)_(name|balance|balance_formatted)"))return null;
-            String[] bits=key.split("_");int index=Integer.parseInt(bits[1])-1;List<Map.Entry<String,BigDecimal>> list=top(index/10+1);
-            if(index>=list.size())return "";var row=list.get(index);
+            String[] bits=key.split("_");int index=Integer.parseInt(bits[1])-1;int pageSize=Math.max(1,getConfig().getInt("baltop.entries-per-page",10));List<Map.Entry<String,BigDecimal>> list=top(index/pageSize+1);
+            int rowIndex=index%pageSize;if(rowIndex>=list.size())return "";var row=list.get(rowIndex);
             return switch(key.substring(key.lastIndexOf("_")+1).equals("formatted")?"balance_formatted":bits[2]){case "name"->row.getKey();case "balance"->row.getValue().toPlainString();default->format(row.getValue(),true);};
         }
     }
