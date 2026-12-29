@@ -1,8 +1,8 @@
 settings:
   currency-name: "Coins"
   currency-symbol: "Coins"
-  starting-balance: 500
-  max-balance: 1000000000
+  starting-balance: "500"
+  max-balance: "1000000000"
   decimal-places: 0
 database:
   type: SQLITE
@@ -16,8 +16,8 @@ formatting:
   compact-numbers: false
 pay:
   enabled: true
-  minimum-amount: 1
-  maximum-amount: 100000000
+  minimum-amount: "1"
+  maximum-amount: "100000000"
 baltop:
   enabled: true
   entries-per-page: 10
