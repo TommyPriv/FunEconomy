@@ -1,0 +1,43 @@
+settings:
+  currency-name: "Coins"
+  currency-symbol: "Coins"
+  starting-balance: 500
+  max-balance: 1000000000
+  decimal-places: 0
+database:
+  type: SQLITE
+  file: "economy.db"
+formatting:
+  locale: "de_DE"
+  grouping-separator: "."
+  decimal-separator: ","
+  decimal-places: 0
+  currency-suffix: " Coins"
+  compact-numbers: false
+pay:
+  enabled: true
+  minimum-amount: 1
+  maximum-amount: 100000000
+baltop:
+  enabled: true
+  entries-per-page: 10
+messages:
+  prefix: "<white>Fun</white><aqua>SMP</aqua> <dark_gray>»</dark_gray>"
+  no-permission: "<red>Du hast keine Berechtigung!</red>"
+  player-only: "<red>Dieser Befehl ist nur für Spieler.</red>"
+  player-not-found: "<red>Spieler nicht gefunden.</red>"
+  invalid-amount: "<red>Ungültiger Betrag.</red>"
+  insufficient-funds: "<red>Du hast nicht genügend Coins!</red>"
+  balance: "<white>Dein Kontostand: <green>{amount}</green></white>"
+  other-balance: "<white>Kontostand von {player}: <green>{amount}</green></white>"
+  payment-success: "<green>Du hast {amount} Coins an {player} gesendet!</green>"
+  payment-received: "<green>Du hast {amount} Coins von {player} erhalten!</green>"
+  payment-self: "<red>Du kannst dir selbst kein Geld senden.</red>"
+  payment-disabled: "<red>Überweisungen sind deaktiviert.</red>"
+  admin-success: "<green>Kontostand aktualisiert: {amount}</green>"
+  reset-success: "<green>Konto zurückgesetzt.</green>"
+  reload-success: "<green>Konfiguration neu geladen.</green>"
+  baltop-title: "<aqua>Reichste Spieler – Seite {page}</aqua>"
+  baltop-entry: "<white>{position}. {player} – <green>{amount}</green></white>"
+  baltop-empty: "<yellow>Keine Konten vorhanden.</yellow>"
+  eco-help: "<white>/eco <give|take|set|reset|reload></white>"
