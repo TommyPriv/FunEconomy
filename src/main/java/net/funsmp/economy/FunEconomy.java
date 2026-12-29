@@ -153,7 +153,7 @@ public final class FunEconomy extends JavaPlugin implements CommandExecutor, Tab
                 case "pay" -> {
                     if(!getConfig().getBoolean("pay.enabled",true)){send(sender,"payment-disabled",Map.of());return true;}
                     if(!(sender instanceof Player p)){send(sender,"player-only",Map.of());return true;}
-                    if(args.length!=2){sender.sendMessage(MM.deserialize(message("eco-help",Map.of()).replace("eco-help","/pay <player> <amount>")));return true;}
+                    if(args.length!=2){send(sender,"pay-usage",Map.of());return true;}
                     OfflinePlayer target=find(args[0]); BigDecimal n=amount(args[1]);
                     if(target==null){send(sender,"player-not-found",Map.of());return true;} if(target.getUniqueId().equals(p.getUniqueId())){send(sender,"payment-self",Map.of());return true;}
                     if(n==null || n.compareTo(BigDecimal.valueOf(getConfig().getLong("pay.minimum-amount",1)))<0 || n.compareTo(BigDecimal.valueOf(getConfig().getLong("pay.maximum-amount",100000000)))>0){send(sender,"invalid-amount",Map.of());return true;}
@@ -182,7 +182,7 @@ public final class FunEconomy extends JavaPlugin implements CommandExecutor, Tab
                     update(target,next,action.toUpperCase(Locale.ROOT));send(sender,"admin-success",vars("amount",format(next,true)));
                 }
             }
-        } catch(SQLException ex){getLogger().severe("Economy operation failed: "+ex.getMessage()); sender.sendMessage(MM.deserialize(message("invalid-amount",Map.of()).replace("Ungültiger Betrag.","Datenbankfehler.")));}
+        } catch(SQLException ex){getLogger().severe("Economy operation failed: "+ex.getMessage()); send(sender,"database-error",Map.of());}
         return true;
     }
     @Override public List<String> onTabComplete(CommandSender s,Command c,String a,String[] args) {
