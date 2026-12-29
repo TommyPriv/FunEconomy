@@ -31,6 +31,8 @@ public final class FunEconomy extends JavaPlugin implements CommandExecutor, Tab
     private final Map<UUID, BigDecimal> balanceCache = new ConcurrentHashMap<>();
     private final Map<UUID, Long> sentCache = new ConcurrentHashMap<>(), receivedCache = new ConcurrentHashMap<>();
     private final Map<String, UUID> nameCache = new ConcurrentHashMap<>();
+    private final Map<Integer, List<Map.Entry<String,BigDecimal>>> baltopCache = new HashMap<>();
+    private long baltopCacheAt = 0L;
 
     @Override public void onEnable() {
         saveDefaultConfig();
@@ -101,7 +103,7 @@ public final class FunEconomy extends JavaPlugin implements CommandExecutor, Tab
             PreparedStatement tx=connection.prepareStatement("INSERT INTO transactions(sender,recipient,amount,type,created_at) VALUES(NULL,?,?,?,?)")) {
             ps.setString(1,next.toPlainString()); ps.setLong(2,System.currentTimeMillis()); ps.setString(3,p.getUniqueId().toString()); ps.executeUpdate();
             tx.setString(1,p.getUniqueId().toString()); tx.setString(2,BigDecimal.ZERO.toPlainString()); tx.setString(3,type); tx.setLong(4,System.currentTimeMillis()); tx.executeUpdate();
-            connection.commit(); balanceCache.put(p.getUniqueId(),next);
+            connection.commit(); balanceCache.put(p.getUniqueId(),next); baltopCache.clear();
         } catch(SQLException ex) { connection.rollback(); throw ex; } finally { connection.setAutoCommit(true); }
     }
     private synchronized boolean transfer(OfflinePlayer from, OfflinePlayer to, BigDecimal value) throws SQLException {
@@ -114,7 +116,7 @@ public final class FunEconomy extends JavaPlugin implements CommandExecutor, Tab
             try(PreparedStatement ps=connection.prepareStatement("UPDATE accounts SET balance=?,updated_at=?,payments_sent=payments_sent+1 WHERE uuid=?")) { ps.setString(1,a.subtract(value).toPlainString()); ps.setLong(2,System.currentTimeMillis()); ps.setString(3,from.getUniqueId().toString()); ps.executeUpdate(); }
             try(PreparedStatement ps=connection.prepareStatement("UPDATE accounts SET balance=?,updated_at=?,payments_received=payments_received+1 WHERE uuid=?")) { ps.setString(1,b.add(value).toPlainString()); ps.setLong(2,System.currentTimeMillis()); ps.setString(3,to.getUniqueId().toString()); ps.executeUpdate(); }
             try(PreparedStatement ps=connection.prepareStatement("INSERT INTO transactions(sender,recipient,amount,type,created_at) VALUES(?,?,?,'PAY',?)")) { ps.setString(1,from.getUniqueId().toString()); ps.setString(2,to.getUniqueId().toString()); ps.setString(3,value.toPlainString()); ps.setLong(4,System.currentTimeMillis()); ps.executeUpdate(); }
-            connection.commit(); balanceCache.put(from.getUniqueId(),a.subtract(value)); balanceCache.put(to.getUniqueId(),b.add(value)); sentCache.remove(from.getUniqueId()); receivedCache.remove(to.getUniqueId()); return true;
+            connection.commit(); baltopCache.clear(); balanceCache.put(from.getUniqueId(),a.subtract(value)); balanceCache.put(to.getUniqueId(),b.add(value)); sentCache.remove(from.getUniqueId()); receivedCache.remove(to.getUniqueId()); return true;
         } catch(SQLException ex) { connection.rollback(); throw ex; } finally { connection.setAutoCommit(true); }
     }
     private synchronized long paymentCount(OfflinePlayer p, boolean sent) throws SQLException {
@@ -122,8 +124,12 @@ public final class FunEconomy extends JavaPlugin implements CommandExecutor, Tab
         ensureAccount(p); try(PreparedStatement ps=connection.prepareStatement("SELECT payments_"+(sent?"sent":"received")+" FROM accounts WHERE uuid=?")) { ps.setString(1,p.getUniqueId().toString()); try(ResultSet rs=ps.executeQuery()){long n=rs.next()?rs.getLong(1):0;cache.put(p.getUniqueId(),n);return n;} }
     }
     private synchronized List<Map.Entry<String,BigDecimal>> top(int page) throws SQLException {
+        long now=System.currentTimeMillis();
+        if(now-baltopCacheAt>30_000L){baltopCache.clear();baltopCacheAt=now;}
+        List<Map.Entry<String,BigDecimal>> cached=baltopCache.get(page); if(cached!=null)return cached;
         List<Map.Entry<String,BigDecimal>> out=new ArrayList<>(); int limit=Math.max(1,getConfig().getInt("baltop.entries-per-page",10));
-        try(PreparedStatement ps=connection.prepareStatement("SELECT name,balance FROM accounts ORDER BY CAST(balance AS REAL) DESC LIMIT ? OFFSET ?")) { ps.setInt(1,limit);ps.setInt(2,(page-1)*limit);try(ResultSet rs=ps.executeQuery()){while(rs.next())out.add(Map.entry(rs.getString(1),new BigDecimal(rs.getString(2))));} } return out;
+        try(PreparedStatement ps=connection.prepareStatement("SELECT name,balance FROM accounts ORDER BY CAST(balance AS REAL) DESC LIMIT ? OFFSET ?")) { ps.setInt(1,limit);ps.setInt(2,(page-1)*limit);try(ResultSet rs=ps.executeQuery()){while(rs.next())out.add(Map.entry(rs.getString(1),new BigDecimal(rs.getString(2))));} }
+        List<Map.Entry<String,BigDecimal>> result=List.copyOf(out); baltopCache.put(page,result); return result;
     }
     private String format(BigDecimal n, boolean suffix) {
         DecimalFormatSymbols symbols=new DecimalFormatSymbols(Locale.forLanguageTag(getConfig().getString("formatting.locale","de-DE").replace('_','-')));
