@@ -98,11 +98,14 @@ public final class FunEconomy extends JavaPlugin implements CommandExecutor, Tab
     private synchronized void update(OfflinePlayer p, BigDecimal next, String type) throws SQLException {
         ensureAccount(p);
         if(next.signum()<0 || next.compareTo(maxBalance())>0) throw new SQLException("Balance out of range");
+        BigDecimal previous=balance(p), change=next.subtract(previous);
         connection.setAutoCommit(false);
         try(PreparedStatement ps=connection.prepareStatement("UPDATE accounts SET balance=?,updated_at=? WHERE uuid=?");
-            PreparedStatement tx=connection.prepareStatement("INSERT INTO transactions(sender,recipient,amount,type,created_at) VALUES(NULL,?,?,?,?)")) {
+            PreparedStatement tx=connection.prepareStatement("INSERT INTO transactions(sender,recipient,amount,type,created_at) VALUES(?,?,?,?,?)")) {
             ps.setString(1,next.toPlainString()); ps.setLong(2,System.currentTimeMillis()); ps.setString(3,p.getUniqueId().toString()); ps.executeUpdate();
-            tx.setString(1,p.getUniqueId().toString()); tx.setString(2,BigDecimal.ZERO.toPlainString()); tx.setString(3,type); tx.setLong(4,System.currentTimeMillis()); tx.executeUpdate();
+            String uuid=p.getUniqueId().toString();
+            tx.setString(1,change.signum()<0?uuid:null); tx.setString(2,change.signum()>0?uuid:null);
+            tx.setString(3,change.abs().toPlainString()); tx.setString(4,type); tx.setLong(5,System.currentTimeMillis()); tx.executeUpdate();
             connection.commit(); balanceCache.put(p.getUniqueId(),next); baltopCache.clear();
         } catch(SQLException ex) { connection.rollback(); throw ex; } finally { connection.setAutoCommit(true); }
     }
@@ -155,7 +158,7 @@ public final class FunEconomy extends JavaPlugin implements CommandExecutor, Tab
     }
     private void send(CommandSender sender,String key,Map<String,String> values) { sender.sendMessage(MM.deserialize(message(key,values))); }
     private Map<String,String> vars(String k,String v) { return Map.of(k,v); }
-    private OfflinePlayer find(String name) {
+    private synchronized OfflinePlayer find(String name) {
         Player online=Bukkit.getPlayerExact(name); if(online!=null)return online;
         UUID cached=nameCache.get(name.toLowerCase(Locale.ROOT)); if(cached!=null)return Bukkit.getOfflinePlayer(cached);
         OfflinePlayer p=Bukkit.getOfflinePlayerIfCached(name); if(p!=null)return p;
