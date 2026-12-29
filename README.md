@@ -94,8 +94,8 @@ The default configuration is generated at `plugins/FunEconomy/config.yml`.
 |---|---:|---|
 | `settings.currency-name` | Coins | Currency name |
 | `settings.currency-symbol` | Coins | Placeholder symbol |
-| `settings.starting-balance` | 500 | New account balance |
-| `settings.max-balance` | 1000000000 | Maximum balance |
+| `settings.starting-balance` | 500 | New account balance (supports decimals when enabled) |
+| `settings.max-balance` | 1000000000 | Maximum balance (supports decimals when enabled) |
 | `settings.decimal-places` | 0 | Monetary precision |
 | `database.file` | economy.db | SQLite file |
 | `formatting.locale` | de_DE | Formatting locale |
@@ -103,8 +103,8 @@ The default configuration is generated at `plugins/FunEconomy/config.yml`.
 | `formatting.decimal-separator` | , | Decimal separator |
 | `formatting.currency-suffix` | " Coins" | Display suffix |
 | `pay.enabled` | true | Enable payments |
-| `pay.minimum-amount` | 1 | Minimum payment |
-| `pay.maximum-amount` | 100000000 | Maximum payment |
+| `pay.minimum-amount` | 1 | Minimum payment (supports decimals when enabled) |
+| `pay.maximum-amount` | 100000000 | Maximum payment (supports decimals when enabled) |
 
 Messages are configurable under `messages`. The default prefix is white “Fun”, cyan “SMP”, and a dark-gray separator.
 
