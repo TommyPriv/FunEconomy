@@ -132,11 +132,20 @@ public final class FunEconomy extends JavaPlugin implements CommandExecutor, Tab
         List<Map.Entry<String,BigDecimal>> result=List.copyOf(out); baltopCache.put(page,result); return result;
     }
     private String format(BigDecimal n, boolean suffix) {
+        String compactSuffix="";
+        if(getConfig().getBoolean("formatting.compact-numbers",false)){
+            BigDecimal abs=n.abs(), divisor=null;
+            if(abs.compareTo(new BigDecimal("1000000000"))>=0){divisor=new BigDecimal("1000000000");compactSuffix="B";}
+            else if(abs.compareTo(new BigDecimal("1000000"))>=0){divisor=new BigDecimal("1000000");compactSuffix="M";}
+            else if(abs.compareTo(new BigDecimal("1000"))>=0){divisor=new BigDecimal("1000");compactSuffix="K";}
+            if(divisor!=null)n=n.divide(divisor,1,RoundingMode.DOWN);
+        }
         DecimalFormatSymbols symbols=new DecimalFormatSymbols(Locale.forLanguageTag(getConfig().getString("formatting.locale","de-DE").replace('_','-')));
         symbols.setGroupingSeparator(getConfig().getString("formatting.grouping-separator",".").charAt(0)); symbols.setDecimalSeparator(getConfig().getString("formatting.decimal-separator",",").charAt(0));
-        int digits=Math.max(0,Math.min(8,getConfig().getInt("formatting.decimal-places",scale())));
+        int configured=Math.max(0,Math.min(8,getConfig().getInt("formatting.decimal-places",scale())));
+        int digits=compactSuffix.isEmpty()?configured:Math.max(1,configured);
         DecimalFormat df=new DecimalFormat("#,##0"+(digits>0?"."+"0".repeat(digits):""),symbols); df.setRoundingMode(RoundingMode.DOWN);
-        return df.format(n)+(suffix?getConfig().getString("formatting.currency-suffix"," Coins"):"");
+        return df.format(n)+compactSuffix+(suffix?getConfig().getString("formatting.currency-suffix"," Coins"):"");
     }
     private String message(String key, Map<String,String> values) {
         String prefix=getConfig().getString("messages.prefix","<white>Fun</white><aqua>SMP</aqua> <dark_gray>»</dark_gray>");
