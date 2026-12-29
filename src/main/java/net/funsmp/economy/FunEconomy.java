@@ -26,7 +26,7 @@ import org.bukkit.plugin.java.JavaPlugin;
 public final class FunEconomy extends JavaPlugin implements CommandExecutor, TabCompleter {
     private static final MiniMessage MM = MiniMessage.miniMessage();
     private Connection connection;
-    private Economy vault;
+    private Economy vault;\n    private EconomyExpansion expansion;
     private final Map<UUID, BigDecimal> balanceCache = new ConcurrentHashMap<>();
     private final Map<UUID, Long> sentCache = new ConcurrentHashMap<>(), receivedCache = new ConcurrentHashMap<>();
     private final Map<String, UUID> nameCache = new ConcurrentHashMap<>();
@@ -44,13 +44,13 @@ public final class FunEconomy extends JavaPlugin implements CommandExecutor, Tab
             getLogger().info("Vault economy provider registered.");
         }
         if (Bukkit.getPluginManager().getPlugin("PlaceholderAPI") != null) {
-            new EconomyExpansion().register();
+            expansion = new EconomyExpansion();\n            expansion.register();
         }
         getLogger().info("FunEconomy enabled.");
     }
 
     @Override public void onDisable() {
-        if (vault != null) Bukkit.getServicesManager().unregister(Economy.class, vault);
+        if (vault != null) Bukkit.getServicesManager().unregister(Economy.class, vault);\n        if (expansion != null) expansion.unregister();
         try { if (connection != null && !connection.isClosed()) connection.close(); } catch (SQLException ex) { getLogger().warning(ex.getMessage()); }
     }
 
@@ -111,7 +111,7 @@ public final class FunEconomy extends JavaPlugin implements CommandExecutor, Tab
             try(PreparedStatement ps=connection.prepareStatement("UPDATE accounts SET balance=?,updated_at=?,payments_sent=payments_sent+1 WHERE uuid=?")) { ps.setString(1,a.subtract(value).toPlainString()); ps.setLong(2,System.currentTimeMillis()); ps.setString(3,from.getUniqueId().toString()); ps.executeUpdate(); }
             try(PreparedStatement ps=connection.prepareStatement("UPDATE accounts SET balance=?,updated_at=?,payments_received=payments_received+1 WHERE uuid=?")) { ps.setString(1,b.add(value).toPlainString()); ps.setLong(2,System.currentTimeMillis()); ps.setString(3,to.getUniqueId().toString()); ps.executeUpdate(); }
             try(PreparedStatement ps=connection.prepareStatement("INSERT INTO transactions(sender,recipient,amount,type,created_at) VALUES(?,?,?,'PAY',?)")) { ps.setString(1,from.getUniqueId().toString()); ps.setString(2,to.getUniqueId().toString()); ps.setString(3,value.toPlainString()); ps.setLong(4,System.currentTimeMillis()); ps.executeUpdate(); }
-            connection.commit(); balanceCache.put(from.getUniqueId(),a.subtract(value)); balanceCache.put(to.getUniqueId(),b.add(value)); return true;
+            connection.commit(); balanceCache.put(from.getUniqueId(),a.subtract(value)); balanceCache.put(to.getUniqueId(),b.add(value)); sentCache.remove(from.getUniqueId()); receivedCache.remove(to.getUniqueId()); return true;
         } catch(SQLException ex) { connection.rollback(); throw ex; } finally { connection.setAutoCommit(true); }
     }
     private synchronized long paymentCount(OfflinePlayer p, boolean sent) throws SQLException {
@@ -217,7 +217,7 @@ public final class FunEconomy extends JavaPlugin implements CommandExecutor, Tab
         @Override public boolean createPlayerAccount(OfflinePlayer p){try{ensureAccount(p);return true;}catch(SQLException e){return false;}}
         @Override public boolean createPlayerAccount(String name){OfflinePlayer p=find(name);return p!=null&&createPlayerAccount(p);}
     }
-    private final class EconomyExpansion extends PlaceholderExpansion {
+    private synchronized int rank(OfflinePlayer player) throws SQLException {\n        try(PreparedStatement ps=connection.prepareStatement("SELECT COUNT(*) + 1 FROM accounts WHERE CAST(balance AS REAL) > CAST((SELECT balance FROM accounts WHERE uuid=?) AS REAL)")) { ps.setString(1,player.getUniqueId().toString()); try(ResultSet rs=ps.executeQuery()){return rs.next()?rs.getInt(1):0;} }\n    }\n    private final class EconomyExpansion extends PlaceholderExpansion {
         @Override public String getIdentifier(){return "funeconomy";}
         @Override public String getAuthor(){return "TommyPriv";}
         @Override public String getVersion(){return getPluginMeta().getVersion();}
@@ -231,7 +231,7 @@ public final class FunEconomy extends JavaPlugin implements CommandExecutor, Tab
                 return switch(params.toLowerCase(Locale.ROOT)){
                     case "balance"->format(b,true); case "balance_formatted"->format(b,true); case "balance_raw"->b.toPlainString();
                     case "payments_sent"->String.valueOf(paymentCount(p,true)); case "payments_received"->String.valueOf(paymentCount(p,false));
-                    case "baltop_position"->"";
+                    case "baltop_position"->String.valueOf(rank(p));
                     default->topPlaceholder(params);
                 };
             }catch(SQLException e){return "";}
