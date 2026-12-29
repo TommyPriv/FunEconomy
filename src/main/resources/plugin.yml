@@ -1,0 +1,33 @@
+name: FunEconomy
+version: '${project.version}'
+main: net.funsmp.economy.FunEconomy
+api-version: '26.4.1'
+softdepend: [Vault, PlaceholderAPI]
+commands:
+  money:
+    description: Show an account balance
+    usage: /money [player]
+    permission: funeconomy.money
+  pay:
+    description: Transfer coins to a player
+    usage: /pay <player> <amount>
+    permission: funeconomy.pay
+  baltop:
+    description: Show the richest players
+    usage: /baltop [page]
+    permission: funeconomy.baltop
+  eco:
+    description: Economy administration
+    usage: /eco <give|take|set|reset|reload>
+    permission: funeconomy.admin
+permissions:
+  funeconomy.money: {default: true}
+  funeconomy.money.others: {default: op}
+  funeconomy.pay: {default: true}
+  funeconomy.baltop: {default: true}
+  funeconomy.admin: {default: op}
+  funeconomy.admin.give: {default: op}
+  funeconomy.admin.take: {default: op}
+  funeconomy.admin.set: {default: op}
+  funeconomy.admin.reset: {default: op}
+  funeconomy.admin.reload: {default: op}
