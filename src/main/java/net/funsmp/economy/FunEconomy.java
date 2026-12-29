@@ -65,12 +65,22 @@ public final class FunEconomy extends JavaPlugin implements CommandExecutor, Tab
         try (Statement s = connection.createStatement()) {
             s.execute("PRAGMA journal_mode=WAL");
             s.execute("PRAGMA foreign_keys=ON");
+            s.execute("PRAGMA busy_timeout=5000");
+            s.execute("PRAGMA synchronous=NORMAL");
             s.executeUpdate("CREATE TABLE IF NOT EXISTS accounts (uuid TEXT PRIMARY KEY, name TEXT NOT NULL, balance TEXT NOT NULL, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, payments_sent INTEGER NOT NULL DEFAULT 0, payments_received INTEGER NOT NULL DEFAULT 0)");
             s.executeUpdate("CREATE TABLE IF NOT EXISTS transactions (id INTEGER PRIMARY KEY AUTOINCREMENT, sender TEXT, recipient TEXT, amount TEXT NOT NULL, type TEXT NOT NULL, created_at INTEGER NOT NULL)");
+            s.executeUpdate("CREATE INDEX IF NOT EXISTS idx_accounts_name ON accounts(name COLLATE NOCASE)");
+            s.executeUpdate("CREATE INDEX IF NOT EXISTS idx_transactions_sender ON transactions(sender, created_at)");
+            s.executeUpdate("CREATE INDEX IF NOT EXISTS idx_transactions_recipient ON transactions(recipient, created_at)");
         }
     }
 
-    private BigDecimal maxBalance() { return BigDecimal.valueOf(getConfig().getLong("settings.max-balance", 1_000_000_000L)); }
+    private BigDecimal configAmount(String path, String fallback) {
+        try { return new BigDecimal(getConfig().getString(path, fallback)).max(BigDecimal.ZERO).setScale(scale(), RoundingMode.DOWN); }
+        catch (NumberFormatException ex) { getLogger().warning("Invalid number in config: " + path + "; using " + fallback); return new BigDecimal(fallback).setScale(scale(), RoundingMode.DOWN); }
+    }
+    private BigDecimal maxBalance() { return configAmount("settings.max-balance", "1000000000"); }
+    private BigDecimal startingBalance() { return configAmount("settings.starting-balance", "500"); }
     private int scale() { return Math.max(0, Math.min(8, getConfig().getInt("settings.decimal-places", 0))); }
     private BigDecimal amount(String input) {
         try { BigDecimal n = new BigDecimal(input).setScale(scale(), RoundingMode.UNNECESSARY); return n; }
@@ -82,7 +92,7 @@ public final class FunEconomy extends JavaPlugin implements CommandExecutor, Tab
         long now = System.currentTimeMillis();
         try (PreparedStatement ps = connection.prepareStatement("INSERT OR IGNORE INTO accounts(uuid,name,balance,created_at,updated_at) VALUES(?,?,?,?,?)")) {
             ps.setString(1,p.getUniqueId().toString()); ps.setString(2,name);
-            ps.setString(3,BigDecimal.valueOf(getConfig().getLong("settings.starting-balance",500)).setScale(scale(),RoundingMode.DOWN).toPlainString());
+            ps.setString(3,startingBalance().toPlainString());
             ps.setLong(4,now); ps.setLong(5,now); ps.executeUpdate();
         }
         try (PreparedStatement ps = connection.prepareStatement("UPDATE accounts SET name=? WHERE uuid=?")) { ps.setString(1,name); ps.setString(2,p.getUniqueId().toString()); ps.executeUpdate(); }
@@ -153,7 +163,7 @@ public final class FunEconomy extends JavaPlugin implements CommandExecutor, Tab
     private String message(String key, Map<String,String> values) {
         String prefix=getConfig().getString("messages.prefix","<white>Fun</white><aqua>SMP</aqua> <dark_gray>»</dark_gray>");
         String body=getConfig().getString("messages."+key,"<white>"+key+"</white>");
-        for(var e:values.entrySet()) body=body.replace("{"+e.getKey()+"}",e.getValue());
+        for(var e:values.entrySet()) body=body.replace("{"+e.getKey()+"}",MM.escapeTags(e.getValue()));
         return prefix+" <white>"+body+"</white>";
     }
     private void send(CommandSender sender,String key,Map<String,String> values) { sender.sendMessage(MM.deserialize(message(key,values))); }
@@ -183,7 +193,7 @@ public final class FunEconomy extends JavaPlugin implements CommandExecutor, Tab
                     if(args.length!=2){send(sender,"pay-usage",Map.of());return true;}
                     OfflinePlayer target=find(args[0]); BigDecimal n=amount(args[1]);
                     if(target==null){send(sender,"player-not-found",Map.of());return true;} if(target.getUniqueId().equals(p.getUniqueId())){send(sender,"payment-self",Map.of());return true;}
-                    if(n==null || n.compareTo(BigDecimal.valueOf(getConfig().getLong("pay.minimum-amount",1)))<0 || n.compareTo(BigDecimal.valueOf(getConfig().getLong("pay.maximum-amount",100000000)))>0){send(sender,"invalid-amount",Map.of());return true;}
+                    if(n==null || n.compareTo(configAmount("pay.minimum-amount", "1"))<0 || n.compareTo(configAmount("pay.maximum-amount", "100000000"))>0){send(sender,"invalid-amount",Map.of());return true;}
                     if(!transfer(p,target,n)){send(sender,"insufficient-funds",Map.of());return true;}
                     send(sender,"payment-success",Map.of("amount",format(n,false),"player",Optional.ofNullable(target.getName()).orElse(args[0])));
                     if(target.isOnline()) send(target.getPlayer(),"payment-received",Map.of("amount",format(n,false),"player",p.getName()));
@@ -191,7 +201,9 @@ public final class FunEconomy extends JavaPlugin implements CommandExecutor, Tab
                 case "baltop" -> {
                     if(!getConfig().getBoolean("baltop.enabled",true)){send(sender,"baltop-empty",Map.of());return true;}
                     int page=1; if(args.length>0)try{page=Math.max(1,Integer.parseInt(args[0]));}catch(NumberFormatException ignored){}
-                    send(sender,"baltop-title",vars("page",String.valueOf(page))); List<Map.Entry<String,BigDecimal>> rows=top(page); int start=(page-1)*getConfig().getInt("baltop.entries-per-page",10);
+                    int pageSize=Math.max(1,getConfig().getInt("baltop.entries-per-page",10));
+                    page=Math.min(page, Integer.MAX_VALUE/pageSize);
+                    send(sender,"baltop-title",vars("page",String.valueOf(page))); List<Map.Entry<String,BigDecimal>> rows=top(page); int start=(page-1)*pageSize;
                     if(rows.isEmpty())send(sender,"baltop-empty",Map.of());
                     for(int i=0;i<rows.size();i++)send(sender,"baltop-entry",Map.of("position",String.valueOf(start+i+1),"player",rows.get(i).getKey(),"amount",format(rows.get(i).getValue(),true)));
                 }
@@ -202,7 +214,7 @@ public final class FunEconomy extends JavaPlugin implements CommandExecutor, Tab
                     OfflinePlayer target=find(args[1]); if(target==null){send(sender,"player-not-found",Map.of());return true;}
                     String action=args[0].toLowerCase(Locale.ROOT); String perm="funeconomy.admin."+action;
                     if(!sender.hasPermission(perm)){send(sender,"no-permission",Map.of());return true;}
-                    if(action.equals("reset")){update(target,BigDecimal.valueOf(getConfig().getLong("settings.starting-balance",500)).setScale(scale()),"RESET");send(sender,"reset-success",Map.of());return true;}
+                    if(action.equals("reset")){update(target,startingBalance(),"RESET");send(sender,"reset-success",Map.of());return true;}
                     if(args.length<3){send(sender,"eco-help",Map.of());return true;} BigDecimal n=amount(args[2]); if(n==null||n.signum()<0){send(sender,"invalid-amount",Map.of());return true;}
                     BigDecimal old=balance(target), next=switch(action){case "give"->old.add(n);case "take"->old.subtract(n);case "set"->n;default->null;};
                     if(next==null||next.signum()<0||next.compareTo(maxBalance())>0){send(sender,"invalid-amount",Map.of());return true;}
