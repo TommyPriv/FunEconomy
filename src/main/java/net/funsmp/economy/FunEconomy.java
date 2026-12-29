@@ -80,7 +80,7 @@ public final class FunEconomy extends JavaPlugin implements CommandExecutor, Tab
         catch (NumberFormatException ex) { getLogger().warning("Invalid number in config: " + path + "; using " + fallback); return new BigDecimal(fallback).setScale(scale(), RoundingMode.DOWN); }
     }
     private BigDecimal maxBalance() { return configAmount("settings.max-balance", "1000000000"); }
-    private BigDecimal startingBalance() { return configAmount("settings.starting-balance", "500"); }
+    private BigDecimal startingBalance() { return configAmount("settings.starting-balance", "500").min(maxBalance()); }
     private int scale() { return Math.max(0, Math.min(8, getConfig().getInt("settings.decimal-places", 0))); }
     private BigDecimal amount(String input) {
         try { BigDecimal n = new BigDecimal(input).setScale(scale(), RoundingMode.UNNECESSARY); return n; }
