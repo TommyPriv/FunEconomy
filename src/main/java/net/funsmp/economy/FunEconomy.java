@@ -223,6 +223,29 @@ public final class FunEconomy extends JavaPlugin implements CommandExecutor, Tab
         @Override public String format(double amount){return FunEconomy.this.format(BigDecimal.valueOf(amount),true);}
         @Override public String currencyNamePlural(){return getConfig().getString("settings.currency-name","Coins");}
         @Override public String currencyNameSingular(){return currencyNamePlural();}
+        @Override public boolean hasBankSupport(){return false;}
+        @Override public boolean hasAccount(String name,String world){return hasAccount(name);}
+        @Override public double getBalance(String name,String world){return getBalance(name);}
+        @Override public boolean has(String name,String world,double amount){return has(name,amount);}
+        @Override public boolean has(OfflinePlayer p,String world,double amount){return has(p,amount);}
+        @Override public EconomyResponse withdrawPlayer(String name,String world,double amount){return withdrawPlayer(name,amount);}
+        @Override public EconomyResponse withdrawPlayer(OfflinePlayer p,String world,double amount){return withdrawPlayer(p,amount);}
+        @Override public EconomyResponse depositPlayer(String name,String world,double amount){return depositPlayer(name,amount);}
+        @Override public EconomyResponse depositPlayer(OfflinePlayer p,String world,double amount){return depositPlayer(p,amount);}
+        @Override public boolean createPlayerAccount(String name,String world){return createPlayerAccount(name);}
+        @Override public boolean createPlayerAccount(OfflinePlayer p,String world){return createPlayerAccount(p);}
+        @Override public EconomyResponse createBank(String name,String player){return fail(0,"Bank accounts are not supported");}
+        @Override public EconomyResponse createBank(String name,OfflinePlayer player){return fail(0,"Bank accounts are not supported");}
+        @Override public EconomyResponse deleteBank(String name){return fail(0,"Bank accounts are not supported");}
+        @Override public EconomyResponse bankBalance(String name){return fail(0,"Bank accounts are not supported");}
+        @Override public EconomyResponse bankHas(String name,double amount){return fail(amount,"Bank accounts are not supported");}
+        @Override public EconomyResponse bankWithdraw(String name,double amount){return fail(amount,"Bank accounts are not supported");}
+        @Override public EconomyResponse bankDeposit(String name,double amount){return fail(amount,"Bank accounts are not supported");}
+        @Override public EconomyResponse isBankOwner(String name,String player){return fail(0,"Bank accounts are not supported");}
+        @Override public EconomyResponse isBankOwner(String name,OfflinePlayer player){return fail(0,"Bank accounts are not supported");}
+        @Override public EconomyResponse isBankMember(String name,String player){return fail(0,"Bank accounts are not supported");}
+        @Override public EconomyResponse isBankMember(String name,OfflinePlayer player){return fail(0,"Bank accounts are not supported");}
+        @Override public List<String> getBanks(){return List.of();}
         @Override public boolean hasAccount(OfflinePlayer p){try{ensureAccount(p);return true;}catch(SQLException e){return false;}}
         @Override public boolean hasAccount(String name){OfflinePlayer p=find(name);return p!=null&&hasAccount(p);}
         @Override public double getBalance(OfflinePlayer p){try{return balance(p).doubleValue();}catch(SQLException e){return 0;}}
